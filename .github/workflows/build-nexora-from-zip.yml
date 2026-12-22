@@ -1,0 +1,59 @@
+name: Build NEXORA MUSIC APK from ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'nexora-music-with-logo.zip'
+      - '.github/workflows/build-nexora-from-zip.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Android project ZIP
+        run: |
+          test -f nexora-music-with-logo.zip
+          unzip -q -o nexora-music-with-logo.zip -d extracted
+          test -f extracted/nexora-music/settings.gradle.kts
+          test -f extracted/nexora-music/app/build.gradle.kts
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Run unit tests
+        working-directory: extracted/nexora-music
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+
+      - name: Build debug APK
+        working-directory: extracted/nexora-music
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-music-debug-apk
+          path: extracted/nexora-music/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
