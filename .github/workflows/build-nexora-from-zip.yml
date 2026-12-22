@@ -20,6 +20,7 @@ jobs:
 
       - name: Extract Android project ZIP
         run: |
+          set -e
           test -f nexora-music-with-logo.zip
           unzip -q -o nexora-music-with-logo.zip -d extracted
           test -f extracted/nexora-music/settings.gradle.kts
@@ -31,10 +32,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # v4 no longer requests Google's removed legacy "tools" SDK package.
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
-      - name: Install Android SDK packages
+      - name: Install required Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle 8.9
