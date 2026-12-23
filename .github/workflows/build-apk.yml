@@ -64,16 +64,20 @@ jobs:
 
       - name: Prepare Release Keystore
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          SECRET_KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          SECRET_KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
         run: |
           mkdir -p keystore
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > keystore/release.jks
+          if [ -n "$SECRET_KS_B64" ]; then
+            echo "$SECRET_KS_B64" | base64 --decode > keystore/release.jks
+            echo "KEYSTORE_PASSWORD=$SECRET_KS_PASS" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=$SECRET_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$SECRET_KEY_PASS" >> "$GITHUB_ENV"
             echo "Using repository secret keystore."
           else
+            rm -f keystore/release.jks
             keytool -genkeypair -v \
               -keystore keystore/release.jks \
               -storetype PKCS12 \
@@ -84,22 +88,25 @@ jobs:
               -storepass nexora123 \
               -keypass nexora123 \
               -dname "CN=Nexora Music, OU=Mobile, O=Nexora, L=India, S=UP, C=IN"
+            echo "KEYSTORE_PASSWORD=nexora123" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=nexora" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=nexora123" >> "$GITHUB_ENV"
             echo "Generated release signing keystore automatically."
           fi
           echo "NEXORA_KEYSTORE_PATH=$GITHUB_WORKSPACE/keystore/release.jks" >> "$GITHUB_ENV"
 
       - name: Build Signed Release APK
         working-directory: ${{ env.PROJECT_DIR }}
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --stacktrace
 
       - name: Package final.apk
         run: |
           mkdir -p dist
-          APK_PATH=$(find "$PROJECT_DIR/app/build/outputs/apk/release" -name '*.apk' | head -n 1)
+          APK_PATH=$(find "$PROJECT_DIR/app/build/outputs/apk/release" -name '*.apk' | head -n 1 || true)
+          if [ -z "$APK_PATH" ]; then
+            echo "ERROR: No release APK found!"
+            exit 1
+          fi
           cp "$APK_PATH" dist/NexoraMusic-final.apk
           ls -lh dist/NexoraMusic-final.apk
 
